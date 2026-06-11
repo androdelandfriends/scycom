@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SCYCom - Science 10 Learning Network</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;800&display=swap');
+        body { font-family: 'Poppins', sans-serif; background-color: #fffbeb; color: #450a0a; }
+        
+        .theme-yellow { background-color: #fef08a; }
+        .theme-red { background-color: #dc2626; }
+        .text-sync-red { color: #dc2626; }
+        
+        .nav-card {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+            border: 4px solid transparent;
+        }
+        .nav-card:hover {
+            transform: translateY(-10px);
+            border-color: #facc15;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+        }
+
+        .video-container {
+            position: relative;
+            padding-bottom: 56.25%; /* 16:9 ratio */
+            height: 0;
+            overflow: hidden;
+            max-width: 100%;
+            background: #000;
+            border-radius: 12px;
+            margin: 20px 0;
+        }
+        .video-container iframe, .video-container video {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border-radius: 12px;
+        }
+
+        .active-day {
+            background-color: #dc2626;
+            color: white;
+            transform: scale(1.05);
+        }
+
+        .quiz-option {
+            border: 2px solid #fef08a;
+            transition: all 0.2s;
+            cursor: pointer;
+            text-align: left;
+            width: 100%;
+            padding: 1rem;
+            border-radius: 0.75rem;
+            margin-bottom: 0.5rem;
+            background: white;
+        }
+        .quiz-option:hover:not(.disabled) { border-color: #dc2626; background-color: #fff1f2; }
+        .quiz-selected { border-color: #dc2626; background-color: #fef2f2; font-weight: 600; }
+        .quiz-correct { background-color: #dcfce7 !important; border-color: #166534 !important; color: #166534; }
+        .quiz-wrong { background-color: #fee2e2 !important; border-color: #991b1b !important; color: #991b1b; }
+
+        .hide-scroll::-webkit-scrollbar { display: none; }
+        .hide-scroll { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="bg-yellow-400 border-b-4 border-red-600 p-4 shadow-md">
+        <div class="container mx-auto flex flex-col items-center">
+            <h1 class="text-4xl font-black text-red-700 tracking-tighter italic">SCYCom</h1>
+            <p class="text-[10px] font-bold tracking-[0.3em] text-red-900 uppercase">Science Channel on Youtube for Comprehension</p>
+            <div class="mt-1 bg-red-600 text-white px-4 py-0.5 rounded-full text-xs font-bold uppercase">Science 10</div>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main id="app-container" class="flex-1 container mx-auto p-4 md:p-8">
+        <!-- Home Screen is default -->
+    </main>
+
+    <script>
+        let currentView = 'home'; // home, module
+        let currentModule = null;
+        let currentDay = 'MONDAY';
+        let quizStates = {};
+
+        // Utility to check if a path points to a local video file
+        function isLocalVideoPath(path) {
+            if (!path) return false;
+            return path.endsWith('.mp4') || path.endsWith('.webm') || path.endsWith('.ogg') || path.startsWith('blob:') || path.startsWith('data:');
+        }
+
+        const modules = {
+            glands: {
+                id: 'glands',
+                title: 'GLANDS AND HORMONES',
+                icon: '🧪',
+                days: {
+                    'MONDAY': {
+                        title: 'The Endocrine System Overview',
+                        lesson: 'Glands are organs that produce and release substances like hormones. The Pituitary Gland, often called the "Master Gland," coordinates the functions of other endocrine glands by releasing stimulating hormones.',
+                        video: 'https://www.youtube.com/embed/eWHH9je2zG4'
+                    },
+                    'TUESDAY': {
+                        title: 'Major Endocrine Glands',
+                        lesson: 'Detailed look at the Thyroid, Pancreas, Adrenals, and Gonads. Each gland produces specific hormones that regulate metabolism, blood sugar, and stress responses.',
+                        video: 'https://www.youtube.com/embed/emvHaBiRY8Q'
+                    },
+                    'WEDNESDAY': {
+                        title: 'Reproductive Hormones',
+                        lesson: 'Focus on how hormones like Estrogen, Progesterone, and Testosterone affect target organs to regulate human reproduction and secondary sex characteristics.',
+                        video: 'https://www.youtube.com/embed/-SPRPkLoKp8'
+                    },
+                    'THURSDAY': {
+                        title: 'Endocrine Disorders',
+                        lesson: 'When glands overproduce or underproduce hormones, disorders occur. Examples include Goiter (Thyroid), Dwarfism (Pituitary - low GH), and Gigantism (Pituitary - high GH).',
+                        video: 'https://www.youtube.com/embed/6tt96oVYk7w'
+                    },
+                    'FRIDAY': {
+                        type: 'quiz',
+                        title: 'SDG 3: Good Health and Well-Being',
+                        questions: [
+                            { q: "Which gland is known as the 'Master Gland'?", a: ["Thyroid", "Pituitary", "Adrenal", "Pancreas"], c: 1 },
+                            { q: "What hormone is responsible for regulating blood sugar?", a: ["Adrenaline", "Insulin", "Estrogen", "Growth Hormone"], c: 1 },
+                            { q: "Gigantism is caused by an oversupply of what?", a: ["Thyroxin", "Growth Hormone", "Insulin", "Estrogen"], c: 1 },
+                            { q: "Which gland is located in the neck and regulates metabolism?", a: ["Pancreas", "Thyroid", "Ovary", "Testis"], c: 1 },
+                            { q: "SDG 3 focuses on what aspect of human life?", a: ["Education", "Good Health and Well-being", "Climate Action", "Clean Water"], c: 1 },
+                            { q: "An enlargement of the thyroid gland is called:", a: ["Dwarfism", "Diabetes", "Goiter", "Scurvy"], c: 2 },
+                            { q: "Which hormone is dominant in males?", a: ["Estrogen", "Progesterone", "Testosterone", "Oxytocin"], c: 2 },
+                            { q: "The 'fight or flight' hormone is produced by which gland?", a: ["Pituitary", "Adrenal", "Thyroid", "Thymus"], c: 1 },
+                            { q: "Where is the Pituitary gland located?", a: ["Neck", "Abdomen", "Brain", "Chest"], c: 2 },
+                            { q: "Dwarfism is typically a result of:", a: ["Too much sugar", "Lack of Growth Hormone", "Thyroid infection", "Lack of sleep"], c: 1 },
+                            { q: "Hormones travel to target organs through the:", a: ["Nerves", "Bloodstream", "Lungs", "Stomach"], c: 1 },
+                            { q: "The ovaries produce which hormones?", a: ["Testosterone", "Estrogen and Progesterone", "Insulin", "Adrenaline"], c: 1 },
+                            { q: "Which organ acts as both an endocrine and exocrine gland?", a: ["Liver", "Pancreas", "Heart", "Skin"], c: 1 },
+                            { q: "Hormonal balance is essential for:", a: ["Homeostasis", "Digestion only", "Hearing", "Running"], c: 0 },
+                            { q: "Promoting health literacy helps achieve which goal?", a: ["SDG 1", "SDG 3", "SDG 10", "SDG 14"], c: 1 }
+                        ]
+                    }
+                }
+            },
+            reproductive: {
+                id: 'reproductive',
+                title: 'FEMALE REPRODUCTIVE SYSTEM',
+                icon: '🧬',
+                days: {
+                    'MONDAY': {
+                        title: 'Anatomy and Overview',
+                        lesson: 'The female reproductive system includes the ovaries, fallopian tubes, uterus, and vagina. It is designed to produce egg cells and support a developing fetus.',
+                        video: 'https://www.youtube.com/embed/RFDatCchpus'
+                    },
+                    'TUESDAY': {
+                        title: 'Phases of the Menstrual Cycle',
+                        lesson: 'The cycle consists of Menstruation (shedding of lining), Follicular Phase, Ovulation (release of egg), and Luteal Phase.',
+                        video: 'https://www.youtube.com/embed/ayzN5f3qN8g'
+                    },
+                    'WEDNESDAY': {
+                        title: 'Feedback Mechanisms',
+                        lesson: 'Hormones like FSH and LH from the pituitary regulate Estrogen and Progesterone from the ovaries through complex feedback loops.',
+                        video: 'https://www.youtube.com/embed/h36poEtEbi4'
+                    },
+                    'THURSDAY': {
+                        title: 'Fertility and Choices',
+                        lesson: 'Understanding the fertility window and cycle timing is crucial for health and making responsible, respectful life choices.',
+                        video: 'https://www.youtube.com/embed/wtxQRuEmgyM'
+                    },
+                    'FRIDAY': {
+                        type: 'quiz',
+                        title: 'Menstrual Health Literacy',
+                        questions: [
+                            { q: "What is the primary female reproductive organ that produces eggs?", a: ["Uterus", "Ovary", "Vagina", "Cervix"], c: 1 },
+                            { q: "Which phase involves the shedding of the uterine lining?", a: ["Ovulation", "Menstruation", "Luteal Phase", "Follicular Phase"], c: 1 },
+                            { q: "The release of an egg from the ovary is called:", a: ["Fertilization", "Ovulation", "Menopause", "Implantation"], c: 1 },
+                            { q: "How many days is the average menstrual cycle?", a: ["14 days", "28 days", "5 days", "40 days"], c: 1 },
+                            { q: "Which hormone triggers ovulation?", a: ["Estrogen", "Luteinizing Hormone (LH)", "Progesterone", "Insulin"], c: 1 },
+                            { q: "Where does fertilization typically occur?", a: ["Uterus", "Fallopian Tube", "Vagina", "Ovary"], c: 1 },
+                            { q: "What hormone maintains the uterine lining?", a: ["Adrenaline", "Progesterone", "Testosterone", "FSH"], c: 1 },
+                            { q: "The 'Master Gland' that starts the cycle is the:", a: ["Thyroid", "Pituitary", "Adrenal", "Thymus"], c: 1 },
+                            { q: "FSH stands for:", a: ["Fluid Stimulating Hormone", "Follicle Stimulating Hormone", "Fast Sorting Hormone", "Female System Hormone"], c: 1 },
+                            { q: "A woman is most fertile during:", a: ["Menstruation", "Ovulation", "The last day of the cycle", "Every day"], c: 1 },
+                            { q: "The lining of the uterus is called the:", a: ["Endometrium", "Epidermis", "Cortex", "Myocardium"], c: 0 },
+                            { q: "If fertilization doesn't occur, progesterone levels:", a: ["Rise", "Drop", "Stay same", "Double"], c: 1 },
+                            { q: "Advocacy for menstrual health aims to:", a: ["Reduce stigma", "Increase literacy", "Promote hygiene", "All of the above"], c: 3 },
+                            { q: "Which phase follows ovulation?", a: ["Follicular", "Luteal", "Menstruation", "Proliferative"], c: 1 },
+                            { q: "The neck of the uterus is the:", a: ["Vagina", "Cervix", "Oviduct", "Ovary"], c: 1 }
+                        ]
+                    }
+                }
+            },
+            biodiversity: {
+                id: 'biodiversity',
+                title: 'BIODIVERSITY',
+                icon: '🌳',
+                days: {
+                    'MONDAY': {
+                        title: 'Biodiversity and Stability',
+                        lesson: 'Biodiversity refers to the variety of life in an area. Higher biodiversity usually leads to greater ecosystem stability and resilience against changes.',
+                        video: 'https://www.youtube.com/embed/GK_vRtHJZu4'
+                    },
+                    'TUESDAY': {
+                        title: 'Adaptation and Diversity',
+                        lesson: 'High species diversity increases the genetic pool, making it more likely that some individuals will possess traits necessary to adapt to environmental changes.',
+                        video: 'https://www.youtube.com/embed/7VM9YxmULuo'
+                    },
+                    'WEDNESDAY': {
+                        title: 'Probability of Survival',
+                        lesson: 'Ecosystems with many different species have complex food webs. If one food source fails, others are available, increasing the overall probability of survival.',
+                        video: 'https://www.youtube.com/embed/-oVavgmveyY'
+                    },
+                    'THURSDAY': {
+                        title: 'Conserving Biodiversity',
+                        lesson: 'Conservation involves protecting habitats and species from extinction caused by human activities like deforestation and pollution.',
+                        video: 'https://www.youtube.com/embed/Kaeyr5-O2eU'
+                    },
+                    'FRIDAY': {
+                        type: 'quiz',
+                        title: 'Environmental Protection Call',
+                        questions: [
+                            { q: "What is biodiversity?", a: ["Number of humans", "Variety of life in an area", "Type of soil", "Amount of rainfall"], c: 1 },
+                            { q: "Greater biodiversity leads to more:", a: ["Pollution", "Ecosystem Stability", "Disease", "Extinction"], c: 1 },
+                            { q: "Adaptation is easier when there is:", a: ["Low diversity", "High species diversity", "No competition", "Only one species"], c: 1 },
+                            { q: "Which is a major threat to biodiversity?", a: ["Reforestation", "Habitat destruction", "Conservation", "Recycling"], c: 1 },
+                            { q: "A stable ecosystem can:", a: ["Collapse easily", "Resist environmental stress", "Never change", "Exist without water"], c: 1 },
+                            { q: "What increases survival probability in a food web?", a: ["Fewer links", "Multiple energy pathways", "One predator only", "Small population"], c: 1 },
+                            { q: "Endangered species are at risk of:", a: ["Overpopulation", "Extinction", "Migration", "Evolution"], c: 1 },
+                            { q: "Which is a 'carbon sink' that helps biodiversity?", a: ["Factories", "Forests", "Roads", "Parking lots"], c: 1 },
+                            { q: "Sustainable management involves:", a: ["Using all resources now", "Balancing current needs and future health", "Ignoring laws", "Cutting all trees"], c: 1 },
+                            { q: "Ecosystem services include:", a: ["Clean air", "Water purification", "Pollination", "All of the above"], c: 3 },
+                            { q: "Introduction of invasive species usually:", a: ["Helps locals", "Hurts biodiversity", "Has no effect", "Increases food"], c: 1 },
+                            { q: "Genetic diversity is important for:", a: ["Looking same", "Resisting diseases", "Slower growth", "Extinction"], c: 1 },
+                            { q: "Conservation means:", a: ["Wasting", "Wise use and protection", "Destroying", "Ignoring"], c: 1 },
+                            { q: "High biodiversity supports:", a: ["Ecosystem health", "Human medicine", "Agriculture", "All of the above"], c: 3 },
+                            { q: "A call for environmental protection is a call for:", a: ["Survival", "Profit", "Complexity", "Noise"], c: 0 }
+                        ]
+                    }
+                }
+            }
+        };
+
+        function showHome() {
+            currentView = 'home';
+            const container = document.getElementById('app-container');
+            container.innerHTML = `
+                <div class="flex flex-col items-center justify-center min-h-[60vh]">
+                    <h2 class="text-2xl font-black mb-8 text-red-800 text-center">CHOOSE YOUR LEARNING MODULE</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-8 w-full max-w-6xl">
+                        <div onclick="openModule('glands')" class="nav-card bg-white p-8 rounded-3xl shadow-xl flex flex-col items-center text-center">
+                            <span class="text-6xl mb-4">🧪</span>
+                            <h3 class="font-black text-xl text-red-700">GLANDS AND HORMONES</h3>
+                            <p class="text-xs mt-2 text-slate-500 font-bold uppercase tracking-widest">Module 01</p>
+                        </div>
+                        <div onclick="openModule('reproductive')" class="nav-card bg-white p-8 rounded-3xl shadow-xl flex flex-col items-center text-center">
+                            <span class="text-6xl mb-4">🧬</span>
+                            <h3 class="font-black text-xl text-red-700">FEMALE REPRODUCTIVE SYSTEM</h3>
+                            <p class="text-xs mt-2 text-slate-500 font-bold uppercase tracking-widest">Module 02</p>
+                        </div>
+                        <div onclick="openModule('biodiversity')" class="nav-card bg-white p-8 rounded-3xl shadow-xl flex flex-col items-center text-center">
+                            <span class="text-6xl mb-4">🌳</span>
+                            <h3 class="font-black text-xl text-red-700">BIODIVERSITY</h3>
+                            <p class="text-xs mt-2 text-slate-500 font-bold uppercase tracking-widest">Module 03</p>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function openModule(modId) {
+            currentView = 'module';
+            currentModule = modules[modId];
+            currentDay = 'MONDAY';
+            renderModule();
+        }
+
+        function renderModule() {
+            const container = document.getElementById('app-container');
+            const dayData = currentModule.days[currentDay];
+            const days = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY'];
+
+            let dayNav = days.map(d => `
+                <button onclick="setDay('${d}')" class="px-4 py-2 rounded-xl text-[10px] font-black tracking-tighter transition-all ${currentDay === d ? 'active-day shadow-lg' : 'bg-yellow-200 text-red-800 hover:bg-yellow-300'}">
+                    ${d}
+                </button>
+            `).join('');
+
+            let contentHtml = '';
+            if (dayData.type === 'quiz') {
+                contentHtml = renderQuizView(currentModule.id);
+            } else {
+                let videoElementHtml = '';
+                const videoSource = dayData.localVideoUrl || dayData.video;
+
+                if (isLocalVideoPath(videoSource)) {
+                    // FIXED: We now put the `src="..."` directly on the `<video>` tag instead of nesting a `<source>` tag.
+                    // This forces the browser to evaluate the media source immediately upon innerHTML injection.
+                    videoElementHtml = `
+                        <video src="${videoSource}" id="scycom-video-player" controls class="w-full h-full rounded-xl bg-black object-contain shadow-2xl" onerror="handleVideoError(this)">
+                            Your browser does not support the video tag.
+                        </video>
+                    `;
+                } else {
+                    // Default YouTube Embed Player
+                    videoElementHtml = `
+                        <iframe src="${videoSource}" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+                    `;
+                }
+
+                contentHtml = `
+                    <div class="bg-white rounded-3xl shadow-2xl overflow-hidden border-4 border-white">
+                        <div class="bg-red-600 p-6 text-white flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                            <div>
+                                <h3 class="text-2xl font-black italic">${dayData.title}</h3>
+                                <p class="text-[10px] uppercase font-bold tracking-widest opacity-80">${currentDay} SESSION</p>
+                            </div>
+                            <!-- Local Video Uploader Trigger Component -->
+                            <div class="bg-red-700 hover:bg-red-800 border-2 border-dashed border-red-400 p-2 rounded-xl text-center flex flex-col items-center cursor-pointer relative transition-all max-w-[200px]">
+                                <span class="text-[10px] font-bold text-yellow-300 uppercase tracking-wider">📁 Use local video file</span>
+                                <input type="file" accept="video/*" onchange="handleLocalVideoUpload(event, '${currentModule.id}', '${currentDay}')" class="absolute inset-0 opacity-0 cursor-pointer">
+                                <span id="file-status-${currentDay}" class="text-[9px] text-white font-medium mt-1 truncate max-w-[180px]">
+                                    ${dayData.localVideoUrl ? "🟢 Custom Video Loaded" : "Click to select .mp4"}
+                                </span>
+                            </div>
+                        </div>
+                        <div class="p-8">
+                            <div class="prose max-w-none mb-8">
+                                <p class="text-lg leading-relaxed text-slate-700 font-medium">${dayData.lesson}</p>
+                            </div>
+
+                            <div class="video-container shadow-2xl">
+                                ${videoElementHtml}
+                            </div>
+
+                            <!-- Troubleshooting Help Box (visible if needed) -->
+                            <div id="video-troubleshooter" class="hidden mt-4 p-4 bg-yellow-50 border-2 border-yellow-300 rounded-xl text-xs text-yellow-900">
+                                <p class="font-bold mb-1">⚠️ Having issues playing your local video?</p>
+                                <ul class="list-disc pl-4 space-y-1">
+                                    <li><strong>Incorrect Codec:</strong> Some <code>.mp4</code> files use old or heavy compression. Ensure your video is exported as standard <strong>H.264 (AAC Audio)</strong>.</li>
+                                    <li><strong>Direct File Paths:</strong> Direct text paths like <code>C:/video.mp4</code> are blocked by browser security. You must use the <strong>"📁 Use local video file"</strong> button at the top to import it securely.</li>
+                                    <li><strong>Unsupported Format:</strong> Convert your video to a standard web-friendly format (<code>.mp4</code> or <code>.webm</code>) and try re-uploading.</li>
+                                </ul>
+                            </div>
+
+                            <div class="flex justify-between items-center text-xs text-slate-400 mt-4 italic">
+                                <span>Source: ${dayData.localVideoUrl ? "Loaded locally from your device" : "Educational Science Network (YouTube)"}</span>
+                                ${dayData.localVideoUrl ? `
+                                    <button onclick="clearLocalVideo('${currentModule.id}', '${currentDay}')" class="text-red-600 hover:underline font-bold not-italic">
+                                        Reset to YouTube Video
+                                    </button>
+                                ` : ''}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            container.innerHTML = `
+                <div class="flex flex-col gap-6 max-w-5xl mx-auto">
+                    <div class="flex flex-col md:flex-row items-center justify-between bg-yellow-400 p-4 rounded-2xl border-b-4 border-red-600 gap-4">
+                        <button onclick="showHome()" class="flex items-center gap-2 text-red-800 font-black text-xs hover:bg-yellow-500 px-3 py-2 rounded-lg transition-colors">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg>
+                            BACK TO MENU
+                        </button>
+                        <div class="flex flex-wrap gap-2 justify-center">${dayNav}</div>
+                        <div class="text-red-800 font-black text-sm">${currentModule.title}</div>
+                    </div>
+                    <div class="content-fade">${contentHtml}</div>
+                </div>
+            `;
+        }
+
+        function handleLocalVideoUpload(event, modId, day) {
+            const file = event.target.files[0];
+            if (file) {
+                // Create a secure local file blob URL pointing directly to device memory
+                const localUrl = URL.createObjectURL(file);
+                modules[modId].days[day].localVideoUrl = localUrl;
+                renderModule();
+            }
+        }
+
+        function clearLocalVideo(modId, day) {
+            if (modules[modId].days[day].localVideoUrl) {
+                // Free memory by revoking the Object URL
+                URL.revokeObjectURL(modules[modId].days[day].localVideoUrl);
+                delete modules[modId].days[day].localVideoUrl;
+                renderModule();
+            }
+        }
+
+        // Trigger helper alert if format fails to play
+        function handleVideoError(videoElement) {
+            const troubleshooter = document.getElementById('video-troubleshooter');
+            if (troubleshooter) {
+                troubleshooter.classList.remove('hidden');
+            }
+        }
+
+        function setDay(day) {
+            currentDay = day;
+            renderModule();
+        }
+
+        function renderQuizView(modId) {
+            const quizKey = `${modId}_friday`;
+            if (!quizStates[quizKey]) {
+                quizStates[quizKey] = { answers: [], submitted: false };
+            }
+            const state = quizStates[quizKey];
+            const questions = currentModule.days['FRIDAY'].questions;
+
+            let score = 0;
+            if (state.submitted) {
+                questions.forEach((q, i) => { if (state.answers[i] === q.c) score++; });
+            }
+
+            let html = `
+                <div class="bg-white rounded-3xl shadow-2xl overflow-hidden border-4 border-white mb-10">
+                    <div class="bg-slate-900 p-8 text-white flex flex-col md:flex-row items-center justify-between gap-4">
+                        <div>
+                            <h3 class="text-2xl font-black italic">WEEKLY ASSESSMENT</h3>
+                            <p class="text-xs uppercase font-bold tracking-widest text-yellow-400">${currentModule.days['FRIDAY'].title}</p>
+                        </div>
+                        ${state.submitted ? `<div class="bg-red-600 px-8 py-2 rounded-2xl font-black text-3xl shadow-inner">${score} / ${questions.length}</div>` : ''}
+                    </div>
+                    <div class="p-8">
+            `;
+
+            questions.forEach((q, qIdx) => {
+                const isCorrect = state.answers[qIdx] === q.c;
+                html += `
+                    <div class="mb-10 p-6 rounded-2xl ${state.submitted ? (isCorrect ? 'bg-green-50 border-2 border-green-200' : 'bg-red-50 border-2 border-red-200') : 'bg-slate-50'}">
+                        <p class="font-black text-slate-800 mb-6 flex gap-4">
+                            <span class="bg-yellow-400 text-red-900 w-8 h-8 rounded-full flex items-center justify-center shrink-0 text-sm">${qIdx + 1}</span>
+                            ${q.q}
+                        </p>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                `;
+
+                q.a.forEach((ans, aIdx) => {
+                    let cls = "quiz-option ";
+                    if (state.submitted) {
+                        cls += "disabled ";
+                        if (aIdx === q.c) cls += "quiz-correct ";
+                        else if (aIdx === state.answers[qIdx]) cls += "quiz-wrong ";
+                    } else if (state.answers[qIdx] === aIdx) {
+                        cls += "quiz-selected ";
+                    }
+                    html += `<button onclick="handleSelect('${quizKey}', ${qIdx}, ${aIdx})" class="${cls}">${ans}</button>`;
+                });
+
+                html += `</div></div>`;
+            });
+
+            if (!state.submitted) {
+                html += `
+                    <div class="flex justify-center pt-6">
+                        <button onclick="handleSubmit('${quizKey}')" class="bg-red-600 hover:bg-red-700 text-white px-12 py-5 rounded-2xl font-black shadow-2xl transition-all transform hover:scale-105 uppercase tracking-widest">SUBMIT ANSWERS</button>
+                    </div>
+                `;
+            } else {
+                html += `
+                    <div class="flex justify-center pt-6">
+                        <button onclick="resetQuiz('${quizKey}')" class="bg-slate-700 hover:bg-slate-800 text-white px-12 py-5 rounded-2xl font-black shadow-2xl transition-all transform hover:scale-105 uppercase tracking-widest">RETRY ASSESSMENT</button>
+                    </div>
+                `;
+            }
+
+            html += `</div></div>`;
+            return html;
+        }
+
+        function handleSelect(key, qIdx, aIdx) {
+            if (quizStates[key].submitted) return;
+            quizStates[key].answers[qIdx] = aIdx;
+            renderModule();
+        }
+
+        function handleSubmit(key) {
+            quizStates[key].submitted = true;
+            renderModule();
+            window.scrollTo({top: 0, behavior: 'smooth'});
+        }
+
+        function resetQuiz(key) {
+            quizStates[key] = { answers: [], submitted: false };
+            renderModule();
+        }
+
+        // Initialize
+        window.onload = () => showHome();
+    </script>
+</body>
+</html>
